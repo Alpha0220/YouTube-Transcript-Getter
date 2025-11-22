@@ -13,3 +13,8 @@
 ## Bug Fixes
 - [x] Fix __dirname error in server/routers.ts for ES modules
 - [x] Fix Python JSON decoder error in youtube_transcript.py
+
+## New Features
+- [x] Add language selector UI with Thai language support
+- [x] Fetch available languages before showing selector
+- [x] Display language options with native names
