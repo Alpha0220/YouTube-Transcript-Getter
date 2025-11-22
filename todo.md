@@ -18,3 +18,8 @@
 - [x] Add language selector UI with Thai language support
 - [x] Fetch available languages before showing selector
 - [x] Display language options with native names
+- [x] Fix language selector query not triggering on button click
+- [x] Fix JSON decoder error when Node.js calls Python script
+- [x] Add passcode authentication screen with code "limitless"
+- [x] Store passcode in localStorage for persistent access
+- [x] Update Home page to check for passcode before showing tool

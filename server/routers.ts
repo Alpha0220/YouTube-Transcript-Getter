@@ -13,6 +13,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const execAsync = promisify(exec);
 
+// Use virtual environment Python to avoid SRE module mismatch
+// __dirname is /home/ubuntu/youtube-transcript-app/server when compiled
+const projectRoot = path.resolve(__dirname, '..');
+const venvPython = path.join(projectRoot, 'venv', 'bin', 'python');
+console.log('[Python Path]', venvPython);
+
 export const appRouter = router({
     // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
@@ -39,19 +45,29 @@ export const appRouter = router({
         const { videoId, languages } = input;
         const scriptPath = path.join(__dirname, "youtube_transcript.py");
         
-        let command = `python3 "${scriptPath}" fetch "${videoId}"`;
+        let command = `"${venvPython}" "${scriptPath}" fetch "${videoId}"`;
         if (languages && languages.length > 0) {
           command += ` "${languages.join(",")}"`;
         }
         
         try {
-          const { stdout } = await execAsync(command);
-          const result = JSON.parse(stdout);
+          const { stdout, stderr } = await execAsync(command, {
+            env: {
+              ...process.env,
+              PYTHONPATH: '',
+              PYTHONHOME: ''
+            }
+          });
+          if (stderr) {
+            console.error('[Transcript Fetch] stderr:', stderr);
+          }
+          const result = JSON.parse(stdout.trim());
           return result;
         } catch (error: any) {
+          console.error('[Transcript Fetch] Error:', error);
           return {
             success: false,
-            error: error.message || "Failed to fetch transcript",
+            error: error.stderr || error.message || "Failed to fetch transcript",
           };
         }
       }),
@@ -65,16 +81,26 @@ export const appRouter = router({
       .query(async ({ input }) => {
         const { videoId } = input;
         const scriptPath = path.join(__dirname, "youtube_transcript.py");
-        const command = `python3 "${scriptPath}" list "${videoId}"`;
+        const command = `"${venvPython}" "${scriptPath}" list "${videoId}"`;
         
         try {
-          const { stdout } = await execAsync(command);
-          const result = JSON.parse(stdout);
+          const { stdout, stderr } = await execAsync(command, {
+            env: {
+              ...process.env,
+              PYTHONPATH: '',
+              PYTHONHOME: ''
+            }
+          });
+          if (stderr) {
+            console.error('[Transcript List] stderr:', stderr);
+          }
+          const result = JSON.parse(stdout.trim());
           return result;
         } catch (error: any) {
+          console.error('[Transcript List] Error:', error);
           return {
             success: false,
-            error: error.message || "Failed to list transcripts",
+            error: error.stderr || error.message || "Failed to list transcripts",
           };
         }
       }),

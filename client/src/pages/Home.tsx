@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Youtube, Download, Copy, Check, Languages } from "lucide-react";
+import { Loader2, Youtube, Download, Copy, Check, Languages, Key } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { APP_TITLE } from "@/const";
@@ -23,18 +23,42 @@ interface AvailableTranscript {
 }
 
 export default function Home() {
+  const [hasAccess, setHasAccess] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [passcodeError, setPasscodeError] = useState("");
   const [videoInput, setVideoInput] = useState("");
   const [transcript, setTranscript] = useState<TranscriptSnippet[]>([]);
   const [videoId, setVideoId] = useState("");
   const [copied, setCopied] = useState(false);
   const [availableLanguages, setAvailableLanguages] = useState<AvailableTranscript[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<string>("");
-  const [showLanguageSelector, setShowLanguageSelector] = useState(false);
+  const [shouldFetchLanguages, setShouldFetchLanguages] = useState(false);
+
+  // Check if user has passcode access on mount
+  useEffect(() => {
+    const storedPasscode = localStorage.getItem('transcript_access');
+    if (storedPasscode === 'limitless') {
+      setHasAccess(true);
+    }
+  }, []);
+
+  const handlePasscodeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passcodeInput.toLowerCase() === 'limitless') {
+      localStorage.setItem('transcript_access', 'limitless');
+      setHasAccess(true);
+      setPasscodeError("");
+      toast.success("Access granted! Welcome to YouTube Transcript Getter");
+    } else {
+      setPasscodeError("Invalid passcode. Please try again.");
+      toast.error("Invalid passcode");
+    }
+  };
 
   const listQuery = trpc.transcript.list.useQuery(
     { videoId },
     {
-      enabled: !!videoId && showLanguageSelector === false,
+      enabled: shouldFetchLanguages && !!videoId,
     }
   );
 
@@ -43,10 +67,10 @@ export default function Home() {
   
   // Effect to handle language list results
   useEffect(() => {
-    if (listData && !showLanguageSelector && videoId) {
+    if (listData && shouldFetchLanguages) {
       if (listData.success && listData.transcripts) {
         setAvailableLanguages(listData.transcripts);
-        setShowLanguageSelector(true);
+        setShouldFetchLanguages(false);
         
         // Auto-select Thai if available, otherwise select first language
         const thaiTranscript = listData.transcripts.find((t: AvailableTranscript) => t.language_code === 'th');
@@ -59,13 +83,15 @@ export default function Home() {
         }
       } else {
         toast.error(listData.error || "Failed to list transcripts");
+        setShouldFetchLanguages(false);
       }
     }
     
     if (listError) {
       toast.error(listError.message || "Failed to list transcripts");
+      setShouldFetchLanguages(false);
     }
-  }, [listData, listError, videoId, showLanguageSelector]);
+  }, [listData, listError, shouldFetchLanguages]);
 
   const fetchMutation = trpc.transcript.fetch.useMutation({
     onSuccess: (data) => {
@@ -110,7 +136,9 @@ export default function Home() {
 
     setVideoId(id);
     setTranscript([]);
-    setShowLanguageSelector(false);
+    setAvailableLanguages([]);
+    setSelectedLanguage("");
+    setShouldFetchLanguages(true);
   };
 
   const handleFetchTranscript = () => {
@@ -162,6 +190,55 @@ export default function Home() {
     toast.success("Transcript copied to clipboard!");
     setTimeout(() => setCopied(false), 2000);
   };
+
+  // Show passcode screen if no access
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <Youtube className="h-16 w-16 text-primary" />
+            </div>
+            <CardTitle className="text-2xl">{APP_TITLE}</CardTitle>
+            <CardDescription>
+              Enter the access code to use this tool
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePasscodeSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="passcode" className="text-sm font-medium text-foreground">
+                  Access Code
+                </label>
+                <Input
+                  id="passcode"
+                  type="text"
+                  placeholder="Enter access code"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  className={passcodeError ? "border-destructive" : ""}
+                  autoFocus
+                />
+                {passcodeError && (
+                  <p className="text-sm text-destructive">{passcodeError}</p>
+                )}
+              </div>
+              <Button type="submit" className="w-full">
+                <Key className="mr-2 h-4 w-4" />
+                Submit
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex justify-center">
+            <p className="text-center text-sm text-muted-foreground">
+              Contact your instructor for the access code
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -220,8 +297,8 @@ export default function Home() {
                 </Button>
               </div>
 
-              {/* Language Selector */}
-              {showLanguageSelector && availableLanguages.length > 0 && (
+          {/* Language Selector */}
+          {availableLanguages.length > 0 && (
                 <div className="space-y-3 rounded-lg border border-border bg-muted/50 p-4">
                   <div className="flex items-center gap-2">
                     <Languages className="h-5 w-5 text-primary" />
@@ -333,7 +410,7 @@ export default function Home() {
           )}
 
           {/* Empty State */}
-          {transcript.length === 0 && !fetchMutation.isPending && !showLanguageSelector && (
+          {transcript.length === 0 && !fetchMutation.isPending && availableLanguages.length === 0 && (
             <Card className="border-dashed">
               <CardContent className="flex flex-col items-center justify-center py-16 text-center">
                 <Youtube className="h-16 w-16 text-muted-foreground mb-4" />
