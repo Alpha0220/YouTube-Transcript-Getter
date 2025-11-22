@@ -8,4 +8,7 @@
 - [x] Add download transcript functionality
 - [x] Add error handling for invalid URLs
 - [x] Write tests for the transcript API
-- [ ] Create checkpoint and deploy
+- [x] Create checkpoint and deploy
+
+## Bug Fixes
+- [x] Fix __dirname error in server/routers.ts for ES modules
