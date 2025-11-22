@@ -12,3 +12,4 @@
 
 ## Bug Fixes
 - [x] Fix __dirname error in server/routers.ts for ES modules
+- [x] Fix Python JSON decoder error in youtube_transcript.py

@@ -10,13 +10,8 @@ from youtube_transcript_api._errors import (
     TranscriptsDisabled,
     NoTranscriptFound,
     VideoUnavailable,
-    TooManyRequests,
     NotTranslatable,
     TranslationLanguageNotAvailable,
-    CookiePathInvalid,
-    CookiesInvalid,
-    FailedToCreateConsentCookie,
-    NoTranscriptAvailable,
     YouTubeRequestFailed
 )
 
@@ -32,24 +27,17 @@ def fetch_transcript(video_id, languages=None):
         JSON string with transcript data or error
     """
     try:
+        ytt_api = YouTubeTranscriptApi()
+        
         if languages:
-            transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
-            # Try to find transcript in requested languages
-            transcript = None
-            for lang in languages:
-                try:
-                    transcript = transcript_list.find_transcript([lang])
-                    break
-                except NoTranscriptFound:
-                    continue
-            
-            if transcript is None:
-                raise NoTranscriptFound(video_id, languages, transcript_list)
-            
-            transcript_data = transcript.fetch()
+            # Fetch with specific languages
+            fetched_transcript = ytt_api.fetch(video_id, languages=languages)
         else:
-            # Default to English
-            transcript_data = YouTubeTranscriptApi.get_transcript(video_id)
+            # Default fetch (will try English first)
+            fetched_transcript = ytt_api.fetch(video_id)
+        
+        # Convert to raw data (list of dicts)
+        transcript_data = fetched_transcript.to_raw_data()
         
         return json.dumps({
             "success": True,
@@ -71,10 +59,10 @@ def fetch_transcript(video_id, languages=None):
             "success": False,
             "error": "Video is unavailable"
         })
-    except TooManyRequests:
+    except YouTubeRequestFailed as e:
         return json.dumps({
             "success": False,
-            "error": "Too many requests. Please try again later"
+            "error": f"YouTube request failed: {str(e)}"
         })
     except Exception as e:
         return json.dumps({
@@ -93,7 +81,8 @@ def list_transcripts(video_id):
         JSON string with available transcripts or error
     """
     try:
-        transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
+        ytt_api = YouTubeTranscriptApi()
+        transcript_list = ytt_api.list(video_id)
         
         transcripts = []
         for transcript in transcript_list:
