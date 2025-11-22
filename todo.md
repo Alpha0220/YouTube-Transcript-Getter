@@ -1,0 +1,11 @@
+# YouTube Transcript Getter - TODO
+
+- [x] Install youtube-transcript-api Python library
+- [x] Create backend API endpoint to fetch YouTube transcripts
+- [x] Build frontend UI with input field for YouTube URL/video ID
+- [x] Display transcript results with timestamps
+- [x] Add support for multiple languages
+- [x] Add download transcript functionality
+- [x] Add error handling for invalid URLs
+- [x] Write tests for the transcript API
+- [ ] Create checkpoint and deploy
